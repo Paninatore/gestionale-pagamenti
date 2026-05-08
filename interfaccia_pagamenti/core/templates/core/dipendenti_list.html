@@ -1,0 +1,242 @@
+{% extends "CORE/base.html" %}
+{% load extras %}
+
+{% block title %}Anagrafica Dipendenti{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100 py-10 px-7 sm:px-12 xl:px-24 max-w-full mx-auto w-full">
+  <h1 class="text-3xl font-bold mb-6 text-center">Anagrafica Dipendenti</h1>
+  <div class="text-center mb-4 text-xl font-semibold text-gray-800 dark:text-gray-100">
+  Totale Dipendenti: {{ count_attivi|add:count_non_attivo|add:count_attesa }}
+  </div>
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center mb-6 max-w-full mx-auto">
+  <div class="p-4 bg-green-100 dark:bg-green-900 rounded shadow">
+    <p class="text-lg font-semibold text-green-800 dark:text-green-200">🟢 Attivi</p>
+    <p class="text-xl font-bold text-green-700 dark:text-green-300">{{ count_attivi }}</p>
+  </div>
+  <div class="p-4 bg-red-100 dark:bg-red-900 rounded shadow">
+    <p class="text-lg font-semibold text-red-800 dark:text-red-200">🔴 Inattivi</p>
+    <p class="text-xl font-bold text-red-700 dark:text-red-300">{{ count_non_attivo }}</p>
+  </div>
+  <div class="p-4 bg-yellow-100 dark:bg-yellow-900 rounded shadow">
+    <p class="text-lg font-semibold text-yellow-800 dark:text-yellow-200">🟡 In attesa</p>
+    <p class="text-xl font-bold text-yellow-700 dark:text-yellow-300">{{ count_attesa }}</p>
+  </div>
+</div>
+
+  <!-- 🔍 Ricerca -->
+  <form method="get" class="mb-6 text-end w-ful">
+    <div class="flex shadow-sm rounded overflow-hidden">
+      <input type="text" name="q" value="{{ query }}"
+             class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 focus:outline-none bg-white dark:bg-gray-700 dark:text-white"
+             placeholder="Cerca per nome, cognome, codice fiscale...">
+      <button type="submit"
+              class="bg-blue-500 hover:bg-blue-600 text-white px-6 py-2 font-semibold transition">
+        Cerca
+      </button>
+    </div>
+  </form>
+
+  <!-- ➕ Aggiungi -->
+  <div class="mb-6 text-end w-ful">
+    <button onclick="openModal('modal-create')"
+            class="inline-block bg-green-500 hover:bg-green-600 text-white font-semibold px-4 py-2 rounded transition">
+      ➕ Aggiungi Dipendente
+    </button>
+    <button onclick="openModal('modal-import-excel')"
+            class="inline-block bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded transition">
+      ➕ Aggiungi Dipendenti da Excel
+    </button>
+  </div>
+
+  <!-- 📋 Filtri -->
+  <form method="get" class="mb-6 text-end w-ful mx-auto flex flex-wrap gap-4 items-end">
+    <div>
+      <label for="filtro_stato" class="block mb-1 font-semibold text-gray-700 dark:text-gray-300">Stato</label>
+      <select name="stato" id="filtro_stato" class="w-48 p-2 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+        <option value="">Tutti</option>
+        {% for key, label in stato_choices %}
+          <option value="{{ key }}" {% if request.GET.stato == key|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div>
+      <label for="filtro_piva_iban" class="block mb-1 font-semibold text-gray-700 dark:text-gray-300">P.IVA / IBAN</label>
+      <select name="piva_iban" id="filtro_piva_iban" class="w-48 p-2 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+          <option value="">Tutti</option>
+          <option value="piva" {% if request.GET.piva_iban == 'piva' %}selected{% endif %}>Solo P.IVA</option>
+          <option value="iban" {% if request.GET.piva_iban == 'iban' %}selected{% endif %}>Solo IBAN</option>
+      </select>
+    </div>
+
+    <div>
+      <label for="filtro_tipo_contratto" class="block mb-1 font-semibold text-gray-700 dark:text-gray-300">Tipo Contratto</label>
+      <select name="tipo_contratto" class="px-3 py-2 border rounded bg-white dark:bg-gray-700 dark:text-white" aria-label="Tipo contratto">
+        <option value="" {% if not tipo_contratto_filter %}selected{% endif %}>Tutti i contratti</option>
+        <option value="senza" {% if tipo_contratto_filter == "senza" %}selected{% endif %}>Senza contratto</option>
+        {% for contratto in tipi_contratto %}
+          <option value="{{ contratto.id }}" {% if tipo_contratto_filter == contratto.id|stringformat:"s" %}selected{% endif %}>{{ contratto.nome }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <button type="submit" class="px-4 py-2 bg-purple-500 hover:bg-purple-700 text-white font-semibold rounded transition text-lg">
+        Filtra
+      </button>
+      <a href="{% url 'dipendenti_list' %}" class="px-4 py-2 bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold rounded transition text-lg">
+        Reset
+      </a>
+    </div>
+  </form>
+
+  <!-- 📄 Tabella -->
+  <form method="post" action="{% url 'dipendenti_elimina_massa' %}" class="max-w-full mx-auto">
+    {% csrf_token %}
+    <div class="overflow-x-auto">
+      <table class="w-full table-auto border border-gray-300 dark:border-gray-700 shadow rounded text-base">
+        <thead class="bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100">
+          <tr>
+            <th class="px-4 py-2 border-b text-left">
+              <input type="checkbox" id="select-all" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded" />
+            </th>
+            <th class="px-4 py-2 border-b">Nome</th>
+            <th class="px-4 py-2 border-b">Cognome</th>
+            <th class="px-4 py-2 border-b">Codice Fiscale</th>
+            <th class="px-4 py-2 border-b">Stato</th>
+            <th class="px-4 py-2 border-b">IBAN</th>
+            <th class="px-4 py-2 border-b">P.IVA</th>
+            <th class="px-4 py-2 border-b">Note</th>
+            <th class="px-4 py-2 border-b">Azioni</th>
+            <th class="px-4 py-2 border-b">Lista Pagamenti</th>
+          </tr>
+        </thead>
+        <tbody class="bg-white dark:bg-gray-800">
+          {% for dip in dipendenti %}
+          <tr class="hover:bg-gray-100 dark:hover:bg-gray-700">
+            <td class="px-4 py-2 border-b text-left">
+              <input type="checkbox" name="dipendenti_ids" value="{{ dip.pk }}"
+              class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded dipendente-checkbox" />
+                <span class="text-muted d-block mb-1">{{ page_obj.start_index|add:forloop.counter0 }}</span>
+            </td>
+            <td class="px-4 py-2 border-b">{{ dip.nome }}</td>
+            <td class="px-4 py-2 border-b">{{ dip.cognome }}</td>
+            <td class="px-4 py-2 border-b">{{ dip.codice_fiscale }}</td>
+            <td class="px-4 py-2 border-b">{{ dip.get_stato_display }}</td>
+            <td class="px-4 py-2 border-b">
+              {% if dip.iban_attivo %}
+                {{ dip.iban_attivo.iban }}
+              {% else %}
+                —
+              {% endif %}
+              <a href="{% url 'storico_iban' dip.pk %}" class="ml-2 text-blue-500 hover:underline text-sm" title="Storico IBAN">🔍Storico IBAN</a>
+            </td>
+            <td class="px-4 py-2 border-b">{{ dip.p_iva|default:"—" }}</td>
+            <td class="px-4 py-2 border-b">{{ dip.note|default:"—" }}</td>
+            <td class="px-4 py-2 border-b whitespace-nowrap space-x-1">
+              <button onclick="openModal('modal-edit-{{ dip.pk }}')" type="button"
+                      class="bg-yellow-400 hover:bg-yellow-500 text-white px-2 py-1 rounded text-xs"
+                      title="Modifica Dipendente">✏️</button>
+              <button onclick="openModal('modal-delete-{{ dip.pk }}')" type="button"
+                      class="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded text-xs"
+                      title="Elimina Dipendente">🗑️</button>
+              <a href="{% url 'dipendente_detail' dip.pk %}" 
+                 class="bg-blue-500 hover:bg-red-600 text-white px-2 py-1 rounded text-xs"
+                 title="Visualizza dettagli Dipendente">👤</a>
+            </td>
+            <td class="px-4 py-2 border-b">
+              <a href="{% url 'dipendenti_lista_pagamenti' dip.pk %}" 
+                class="inline-block bg-indigo-500 hover:bg-indigo-600 text-white px-2 py-1 rounded text-xs" 
+                title="Visualizza Lista Pagamenti">
+                Visualizza Pagamenti
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="9" class="text-center px-4 py-6 text-gray-500 dark:text-gray-400">
+              Nessun dipendente trovato.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+{% if page_obj.has_other_pages %}
+  <div class="mt-6 flex justify-center">
+    <nav class="inline-flex space-x-1">
+      {% if page_obj.has_previous %}
+        <a href="?{% for key,value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value|urlencode }}&{% endif %}{% endfor %}page={{ page_obj.previous_page_number }}" class="px-3 py-1 bg-gray-300 hover:bg-gray-400 text-gray-700 rounded">← Precedente</a>
+      {% endif %}
+
+      <!-- Link prima pagina -->
+      {% if page_obj.number > 3 %}
+        <a href="?{% for key,value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value|urlencode }}&{% endif %}{% endfor %}page=1" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded">1</a>
+        {% if page_obj.number > 4 %}
+          <span class="px-3 py-1 text-gray-500">...</span>
+        {% endif %}
+      {% endif %}
+
+      {% for num in page_obj.paginator.page_range %}
+        {% if num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+          {% if page_obj.number == num %}
+            <span class="px-3 py-1 bg-blue-500 text-white rounded font-bold">{{ num }}</span>
+          {% else %}
+            <a href="?{% for key,value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value|urlencode }}&{% endif %}{% endfor %}page={{ num }}" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded">{{ num }}</a>
+          {% endif %}
+        {% endif %}
+      {% endfor %}
+
+      <!-- Link ultima pagina -->
+      {% if page_obj.number < page_obj.paginator.num_pages|add:'-2' %}
+        {% if page_obj.number < page_obj.paginator.num_pages|add:'-3' %}
+          <span class="px-3 py-1 text-gray-500">...</span>
+        {% endif %}
+        <a href="?{% for key,value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value|urlencode }}&{% endif %}{% endfor %}page={{ page_obj.paginator.num_pages }}" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded">{{ page_obj.paginator.num_pages }}</a>
+      {% endif %}
+
+      {% if page_obj.has_next %}
+        <a href="?{% for key,value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value|urlencode }}&{% endif %}{% endfor %}page={{ page_obj.next_page_number }}" class="px-3 py-1 bg-gray-300 hover:bg-gray-400 text-gray-700 rounded">Successiva →</a>
+      {% endif %}
+    </nav>
+  </div>
+{% endif %}
+
+    <div class="mt-4 flex justify-end gap-2">
+      <button type="button" id="seleziona-tutti" class="px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded">Seleziona tutti</button>
+      <button type="button" id="deseleziona-tutti" class="px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded">Deseleziona tutti</button>
+      <button type="submit" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded font-semibold"
+              onclick="return confirm('Vuoi davvero eliminare i dipendenti selezionati?');">
+        Elimina selezionati
+      </button>
+    </div>
+  </form>
+</div>
+
+{% include "CORE/modali/dipendente_modali.html" %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const selectAllCheckbox = document.getElementById('select-all');
+  const checkboxes = document.querySelectorAll('.dipendente-checkbox');
+  const btnSelezionaTutti = document.getElementById('seleziona-tutti');
+  const btnDeselezionaTutti = document.getElementById('deseleziona-tutti');
+
+  selectAllCheckbox?.addEventListener('change', () => {
+    checkboxes.forEach(cb => cb.checked = selectAllCheckbox.checked);
+  });
+
+  btnSelezionaTutti?.addEventListener('click', () => {
+    checkboxes.forEach(cb => cb.checked = true);
+    selectAllCheckbox.checked = true;
+  });
+
+  btnDeselezionaTutti?.addEventListener('click', () => {
+    checkboxes.forEach(cb => cb.checked = false);
+    selectAllCheckbox.checked = false;
+  });
+
+</script>
+{% endblock %}

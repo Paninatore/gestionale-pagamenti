@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <title>{% block title %}Gestione Pagamenti{% endblock %}</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.css" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' };
+  </script>
+
+  <script>
+    if (localStorage.getItem('theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+    function toggleDarkMode() {
+      const html = document.documentElement;
+      html.classList.toggle('dark');
+      localStorage.setItem('theme', html.classList.contains('dark') ? 'dark' : 'light');
+    }
+    function openModal(id) {
+      document.getElementById(id)?.classList.remove('hidden');
+    }
+    function closeModal(id) {
+      document.getElementById(id)?.classList.add('hidden');
+    }
+    // Funzioni modale messaggi con scroll pagina bloccato
+    function openMessageModal() {
+      const modal = document.getElementById('message-modal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+      }
+    }
+    function closeMessageModal() {
+      const modal = document.getElementById('message-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+      }
+    }
+    // Blocca scroll se modale messaggi è già visibile al caricamento pagina
+    document.addEventListener('DOMContentLoaded', () => {
+      const modal = document.getElementById('message-modal');
+      if (modal && !modal.classList.contains('hidden')) {
+        document.body.classList.add('overflow-hidden');
+      }
+    });
+  </script>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+</head>
+
+<body class="flex min-h-screen bg-gray-100 dark:bg-[#0f0f0f] text-gray-800 dark:text-gray-100">
+
+{% block sidebar %}
+  <nav id="sidebar" 
+       class="fixed top-0 left-0 h-full w-64 min-w-64 max-w-64 bg-[#0f0f0f] text-white flex flex-col z-50 overflow-hidden transform-gpu">
+
+    <!-- Contenuto superiore scrollabile -->
+    <div class="flex-1 overflow-y-auto p-6 space-y-4">
+      <a href="{% url 'pagamenti_home' %}" class="text-xl font-semibold mb-6 block hover:text-blue-400 transition duration-300 hover:scale-105 origin-left transform-gpu text-[20px]">
+        Gestionale Pagamenti
+      </a>
+
+      <a href="{% url 'societa_list' %}" class="block hover:bg-[#1a1a1a] rounded px-3 py-2 transition duration-300 hover:scale-105 origin-left transform-gpu hover:shadow-[0_0_10px_#ffffff80] text-[18px]">
+        Società
+      </a>
+
+      <a href="{% url 'dipendenti_list' %}" class="block hover:bg-[#1a1a1a] rounded px-3 py-2 transition duration-300 hover:scale-105 origin-left transform-gpu hover:shadow-[0_0_10px_#ffffff80] text-[18px]">
+        Anagrafica Dipendenti
+      </a>
+
+      <a href="{% url 'dipendenti_da_pagare' %}" class="block hover:bg-[#1a1a1a] rounded px-3 py-2 transition duration-300 hover:scale-105 origin-left transform-gpu hover:shadow-[0_0_10px_#ffffff80] text-[18px]">
+        Dipendenti da pagare
+      </a>
+
+      <style>[x-cloak] { display: none !important; }</style>
+      <div x-data="{ open: false }" x-init="open = window.location.pathname.includes('importa-buste-paga')">
+        <button @click="open = !open" 
+                class="w-full flex items-center justify-between px-3 py-2 transition duration-300 hover:scale-105 origin-left transform-gpu hover:shadow-[0_0_10px_#ffffff80] text-[18px]">
+          <span>Importa Buste Paga</span>
+          <svg class="w-4 h-4 transition-transform duration-200 transform" :class="{ 'rotate-180': open }"
+              fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+        <div x-show="open" x-cloak
+            x-transition:enter="transition ease-out duration-300"
+            x-transition:enter-start="opacity-0 -translate-y-2"
+            x-transition:enter-end="opacity-100 translate-y-0"
+            x-transition:leave="transition ease-in duration-200"
+            x-transition:leave-start="opacity-100 translate-y-0"
+            x-transition:leave-end="opacity-0 -translate-y-2"
+            class="ml-4 mt-1 space-y-1">
+              <a href="{% url 'importa_buste_paga' %}"
+                 class="block px-3 py-2 rounded hover:bg-[#1a1a1a] transition duration-300 hover:scale-105 origin-left transform-gpu shadow hover:shadow-lg text-[16px] hover:shadow-[0_0_10px_#ffffff80]">
+                ▸ Buste paga singole
+              </a>
+              <a href="{% url 'importa_buste_paga_per_societa' %}"
+                 class="block px-3 py-2 rounded hover:bg-[#1a1a1a] transition duration-300 hover:scale-105 origin-left transform-gpu shadow hover:shadow-lg text-[16px] hover:shadow-[0_0_10px_#ffffff80]">
+                ▸ Buste paga per società
+              </a>
+        </div>
+      </div>
+
+      <a href="{% url 'storico_pagamenti' %}" class="block hover:bg-[#1a1a1a] rounded px-3 py-2 transition duration-300 hover:scale-105 origin-left transform-gpu hover:shadow-[0_0_10px_#ffffff80] text-[18px]">
+        Storico pagamenti
+      </a>
+    </div>
+
+    <!-- Contenuto fisso in basso -->
+    <div class="p-6 space-y-4 border-t border-gray-700">
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button type="submit"
+                class="w-full hover:bg-red-600 rounded px-3 py-2 transition duration-300 hover:scale-105 origin-left transform-gpu text-white text-left">
+          Logout
+        </button>
+      </form>
+
+      <button type="button" onclick="toggleDarkMode()"
+              class="w-full text-sm bg-[#1a1a1a] hover:bg-gray-700 rounded px-3 py-2 text-white transition">
+        🌙 / ☀️ Modalità scura
+      </button>
+
+      <footer class="text-center text-gray-500 dark:text-gray-400 text-sm py-2 select-none">
+        Made by Area Sviluppo Software
+      </footer>
+    </div>
+
+  </nav>
+{% endblock %}
+
+<main class="ml-64 w-[calc(100vw-16rem)] p-6 overflow-x-auto relative">
+  {% block content %}
+  {% include "dipendenti_modali.html" %}
+  {% endblock %}
+
+  {% if messages %}
+  <div id="message-modal" role="alert" aria-live="assertive"
+       class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg max-w-lg w-full max-h-[80vh] p-6 text-center relative flex flex-col">
+      <button onclick="closeMessageModal()" aria-label="Chiudi messaggio"
+              class="absolute top-3 right-3 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">
+        <i class="bi bi-x-lg text-2xl"></i>
+      </button>
+      <h2 class="text-xl font-bold mb-4">
+        {% if messages.0.tags == 'success' %}Successo
+        {% elif messages.0.tags == 'error' %}Errore
+        {% elif messages.0.tags == 'warning' %}Attenzione
+        {% else %}Messaggio
+        {% endif %}
+      </h2>
+      <div class="text-gray-800 dark:text-gray-200 overflow-y-auto px-2 py-1 border border-gray-300 rounded flex-1 whitespace-pre-wrap"
+           style="max-height: calc(80vh - 80px);">
+        {% for message in messages %}
+          <p class="mb-2">{{ message }}</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</main>
+
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,67 @@
+{% extends "CORE/base.html" %}
+
+{% block title %}Storico IBAN di {{ dipendente.nome }} {{ dipendente.cognome }}{% endblock %}
+
+{% block content %}
+  <div class="max-w-5xl mx-auto p-6 bg-white dark:bg-gray-800 rounded shadow">
+    <h1 class="text-3xl font-bold mb-6">
+      Storico IBAN di {{ dipendente.nome }} {{ dipendente.cognome }}
+    </h1>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full border border-gray-300 dark:border-gray-700 rounded">
+        <thead class="bg-gray-200 dark:bg-gray-700">
+          <tr>
+            <th class="px-4 py-2 border border-gray-300 dark:border-gray-600 text-left">IBAN</th>
+            <th class="px-4 py-2 border border-gray-300 dark:border-gray-600 text-left">Data Inizio Validità</th>
+            <th class="px-4 py-2 border border-gray-300 dark:border-gray-600 text-left">Data Fine Validità</th>
+            <th class="px-4 py-2 border border-gray-300 dark:border-gray-600 text-left">Stato</th>
+            <th class="px-4 py-2 border border-gray-300 dark:border-gray-600 text-left">Azioni</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for iban in iban_list %}
+            <tr class="hover:bg-gray-100 dark:hover:bg-gray-700">
+              <td class="px-4 py-2 border border-gray-300 dark:border-gray-600">{{ iban.iban }}</td>
+              <td class="px-4 py-2 border border-gray-300 dark:border-gray-600">{{ iban.data_validita_inizio }}</td>
+              <td class="px-4 py-2 border border-gray-300 dark:border-gray-600">
+                {% if iban.data_validita_fine %}
+                  {{ iban.data_validita_fine }}
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              <td class="px-4 py-2 border border-gray-300 dark:border-gray-600">
+                {% if iban.is_attivo %}
+                  <span class="inline-block bg-green-600 text-white px-2 py-1 rounded text-sm font-semibold">Attivo</span>
+                {% else %}
+                  <span class="inline-block bg-gray-500 text-white px-2 py-1 rounded text-sm font-semibold">Non Attivo</span>
+                {% endif %}
+              </td>
+              <td class="px-4 py-2 border border-gray-300 dark:border-gray-600 space-x-2">
+                {% if iban.is_attivo %}
+                  <a href="{% url 'disattiva_iban' iban.pk %}" 
+                     class="inline-block px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-sm font-medium"
+                     title="Disattiva IBAN">Disattiva</a>
+                {% else %}
+                  <a href="{% url 'attiva_iban' iban.pk %}" 
+                     class="inline-block px-3 py-1 bg-green-600 hover:bg-green-700 text-white rounded text-sm font-medium"
+                     title="Attiva IBAN">Attiva</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="5" class="px-4 py-6 text-center text-gray-500 dark:text-gray-400">Nessun IBAN trovato.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <button onclick="history.back()" 
+            class="mt-6 px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded font-semibold transition">
+      Indietro
+    </button>
+  </div>
+{% endblock %}

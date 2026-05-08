@@ -1,0 +1,42 @@
+{% load widget_tweaks %}
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <title>Login</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 flex items-center justify-center min-h-screen relative">
+
+
+
+  <!-- 🔐 Login Card -->
+  <div class="bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 p-8 rounded shadow-md w-full max-w-md">
+    <h2 class="text-2xl font-bold text-center mb-6">Login</h2>
+
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+
+      {% for field in form %}
+        <div>
+          <label class="block text-sm font-medium mb-1">{{ field.label }}</label>
+          {{ field|add_class:"w-full p-2 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-800 dark:text-white" }}
+          {% if field.errors %}
+            <p class="text-red-400 text-sm mt-1">{{ field.errors.0 }}</p>
+          {% endif %}
+        </div>
+      {% endfor %}
+
+      <button type="submit"
+              class="w-full bg-purple-400 hover:bg-purple-500 text-white font-semibold py-2 px-4 rounded transition duration-300 ease-in-out">
+        Accedi
+      </button>
+    </form>
+  </div>
+
+

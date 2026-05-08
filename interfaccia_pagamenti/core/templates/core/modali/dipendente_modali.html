@@ -1,0 +1,173 @@
+{% load extras %}
+
+{% block content %}
+
+<!-- I tuoi contenuti qui, ad esempio lista dipendenti, bottoni, ecc. -->
+
+<!-- ✅ MODALE: CREA Dipendente -->
+<div id="modal-create" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 {% if not open_create_modal %}hidden{% endif %}">
+  <div class="bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 p-6 rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+    <div class="flex justify-between items-center border-b pb-4 mb-4">
+      <h2 class="text-2xl font-bold">➕ Aggiungi Dipendente</h2>
+      <button onclick="closeModal('modal-create')" class="text-3xl text-gray-500 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white transition">&times;</button>
+    </div>
+    <form method="post" action="{% url 'dipendenti_list' %}" class="space-y-4">
+      {% csrf_token %}
+      <input type="hidden" name="azione" value="crea" />
+      <div class="grid grid-cols-1 gap-4">
+        {% for field in form_create %}
+          <div>
+            <label for="{{ field.id_for_label }}" class="block font-medium text-gray-700 dark:text-gray-300 mb-1">
+              {{ field.label }}:
+            </label>
+            {{ field }}
+            {% if field.errors %}
+              <p class="text-red-500 text-sm mt-1">{{ field.errors|striptags }}</p>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <div class="flex justify-end space-x-3 pt-4 border-t">
+        <button type="button" onclick="resetAndCloseModal('modal-create')"
+                class="px-4 py-2 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-white rounded transition">
+          Annulla
+        </button>
+        <button type="submit"
+                class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded transition">
+          Salva
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODALE IMPORTA DIPENDENTI DA EXCEL -->
+<div id="modal-import-excel" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 hidden">
+  <div class="bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 p-6 rounded-xl shadow-xl w-full max-w-2xl">
+    <div class="flex justify-between items-center border-b pb-4 mb-4">
+      <h2 class="text-2xl font-bold">📥 Importa Dipendenti da Excel</h2>
+      <button onclick="closeModal('modal-import-excel')" class="text-3xl text-gray-500 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white transition">&times;</button>
+    </div>
+    <form method="post" action="{% url 'importa_dipendenti_excel' %}" enctype="multipart/form-data" class="space-y-4">
+      {% csrf_token %}
+      <input type="file" name="file_excel" accept=".xlsx, .xls" required
+             class="block w-full text-gray-800 dark:text-gray-100" />
+      <div class="flex justify-end space-x-3 pt-4 border-t">
+        <button type="button" onclick="closeModal('modal-import-excel')"
+                class="px-4 py-2 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-white rounded transition">
+          Annulla
+        </button>
+        <button type="submit"
+                class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded transition">
+          Importa
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 🔁 MODALI: MODIFICA ed ELIMINA -->
+{% for dip in dipendenti %}
+  <div id="modal-edit-{{ dip.pk }}"
+       class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 {% if open_edit_modal_pk == dip.pk %} {% else %} hidden {% endif %}">
+    <div class="bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 p-6 rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-4 mb-4">
+        <h2 class="text-2xl font-bold">✏️ Modifica Dipendente</h2>
+        <button onclick="closeModal('modal-edit-{{ dip.pk }}')" class="text-3xl text-gray-500 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white transition">&times;</button>
+      </div>
+      <form method="post" action="{% url 'dipendente_update' dip.pk %}" class="space-y-4">
+        {% csrf_token %}
+        {% with form=modifica_forms|get_item:dip.pk %}
+          <div class="grid grid-cols-1 gap-4">
+            {% for field in form %}
+              <div>
+                <label for="{{ field.id_for_label }}" class="block font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  {{ field.label }}:
+                </label>
+                {{ field }}
+                {% if field.errors %}
+                  <p class="text-red-500 text-sm mt-1">{{ field.errors|striptags }}</p>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% endwith %}
+        <div class="flex justify-end space-x-3 pt-4 border-t">
+          <button type="button" onclick="closeModal('modal-edit-{{ dip.pk }}')"
+                  class="px-4 py-2 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-white rounded transition">
+            Annulla
+          </button>
+          <button type="submit"
+                  class="px-4 py-2 bg-yellow-500 hover:bg-yellow-600 text-white font-semibold rounded transition">
+            Aggiorna
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 🗑️ MODALE: ELIMINA Dipendente -->
+  <div id="modal-delete-{{ dip.pk }}" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 hidden">
+    <div class="bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 p-6 rounded-xl shadow-xl w-full max-w-md">
+      <div class="flex justify-between items-center border-b pb-4 mb-4">
+        <h2 class="text-2xl font-bold text-red-600 dark:text-red-400">🗑️ Elimina Dipendente</h2>
+        <button onclick="closeModal('modal-delete-{{ dip.pk }}')" class="text-3xl text-gray-500 hover:text-red-700 dark:text-gray-300 dark:hover:text-red-300 transition">&times;</button>
+      </div>
+      <p class="mb-6 text-lg">Sei sicuro di voler eliminare <strong>{{ dip.nome }} {{ dip.cognome }}</strong>?</p>
+      <form method="post" action="{% url 'dipendente_delete' dip.pk %}">
+        {% csrf_token %}
+        <div class="flex justify-end space-x-3 pt-4 border-t">
+          <button type="button" onclick="closeModal('modal-delete-{{ dip.pk }}')"
+                  class="px-4 py-2 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-white rounded transition">
+            Annulla
+          </button>
+          <button type="submit"
+                  class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded transition">
+            Elimina
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endfor %}
+
+
+
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  // Funzioni generiche per apertura/chiusura modali
+  function resetForm(form) {
+    form.querySelectorAll('input, select, textarea').forEach(el => {
+      if (el.type === 'checkbox' || el.type === 'radio') {
+        el.checked = false;
+      } else {
+        el.value = '';
+      }
+    });
+  }
+
+  function resetAndCloseModal(id) {
+    const modal = document.getElementById(id);
+    if (!modal) return;
+    const form = modal.querySelector('form');
+    if (form) resetForm(form);
+    modal.classList.add('hidden');
+  }
+
+  function closeModal(id) {
+    const modal = document.getElementById(id);
+    if (!modal) return;
+    const form = modal.querySelector('form');
+    if (form) resetForm(form);
+    modal.classList.add('hidden');
+  }
+
+  function openModal(id) {
+    document.getElementById(id)?.classList.remove('hidden');
+  }
+
+</script>
+{% endblock %}

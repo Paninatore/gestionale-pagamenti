@@ -1,0 +1,373 @@
+{% extends "CORE/base.html" %}
+
+{% block title %}Storico Pagamenti{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100 py-10 px-7 sm:px-12 xl:px-24 max-w-full mx-auto w-full">
+  <h1 class="text-3xl font-bold mb-6 text-center">Storico Pagamenti</h1>
+
+
+  {% if filters_query %}
+    <div class="flex justify-center mb-6">
+      <div class="p-4 bg-green-100 dark:bg-green-900 rounded shadow text-center w-full max-w-full">
+        <p class="text-lg font-semibold text-green-800 dark:text-green-200">Totale pagato</p>
+        <p class="text-xl font-bold text-green-700 dark:text-green-300">
+          {{ totale_pagato|floatformat:2 }} €
+        </p>
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- 🔍 Form di ricerca -->
+  <form method="get" class="mb-6 max-w-full mx-auto">
+    <div class="flex shadow-sm rounded overflow-hidden">
+      <input type="text" name="q" value="{{ query }}" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:outline-none" placeholder="Cerca per nome, cognome, codice fiscale...">
+      <button type="submit" class="bg-blue-500 hover:bg-blue-600 text-white px-6 py-2 font-semibold transition">Cerca</button>
+    </div>
+  </form>
+
+  <!-- ➕ Importa pagamenti da Excel -->
+  <div class="mb-6 text-end max-w-full mx-auto">
+    <button onclick="openModal('modal-import-pagamenti-excel')" class="inline-block bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded transition">
+      📥 Importa Storico Pagamenti da Excel
+    </button>
+  </div>
+
+  <div class="flex items-left">
+    <!-- 📅 Form unico per tutti i filtri -->
+    <form method="get" action="{% url 'storico_pagamenti' %}" class="mb-6 max-w-full mx-auto flex flex-wrap gap-4 items-center justify-center">
+      <!-- Mese -->
+      <select name="mese" class="px-3 py-2 border rounded bg-white dark:bg-gray-700 dark:text-white">
+        <option value="" disabled {% if not request.GET.mese %}selected{% endif %}>Seleziona il mese</option>
+        {% for num, nome in mesi %}
+          <option value="{{ num }}" {% if request.GET.mese == num|stringformat:"s" %}selected{% endif %}>
+            {{ num }} - {{ nome }}
+          </option>
+        {% endfor %}
+      </select>
+
+      <!-- Anno -->
+      <select name="anno" class="px-3 py-2 border rounded bg-white dark:bg-gray-700 dark:text-white">
+        <option value="" disabled {% if not request.GET.anno %}selected{% endif %}>Seleziona l'anno</option>
+        {% for a in anni_disponibili %}
+          <option value="{{ a }}" {% if request.GET.anno == a|stringformat:"s" %}selected{% endif %}>{{ a }}</option>
+        {% endfor %}
+      </select>
+
+      <!-- Società -->
+      <select name="societa" class="px-3 py-2 border rounded bg-white dark:bg-gray-700 dark:text-white">
+        <option value="" {% if not request.GET.societa %}selected{% endif %}>Tutte le società</option>
+        {% for soc in societa %}
+          <option value="{{ soc.id }}" {% if request.GET.societa == soc.id|stringformat:"s" %}selected{% endif %}>
+            {{ soc.nome }}
+          </option>
+        {% endfor %}
+      </select>
+
+      <!-- Data pagamento da -->
+      <label for="data_da" class="text-sm text-gray-700 dark:text-gray-200">Da:</label>
+      <input type="date" id="data_da" name="data_da" value="{{ request.GET.data_da }}"
+             class="px-3 py-2 border rounded bg-white dark:bg-gray-700 dark:text-white" />
+
+      <!-- Data pagamento a -->
+      <label for="data_a" class="text-sm text-gray-700 dark:text-gray-200">A:</label>
+      <input type="date" id="data_a" name="data_a" value="{{ request.GET.data_a }}"
+             class="px-3 py-2 border rounded bg-white dark:bg-gray-700 dark:text-white" />
+
+      <!-- Tipo contratto -->
+      <select name="tipo_contratto" class="px-3 py-2 border rounded bg-white dark:bg-gray-700 dark:text-white min-w-[160px]">
+        <option value="">Tutti i contratti</option>
+        <option value="Apprendistato" {% if request.GET.tipo_contratto == "Apprendistato" %}selected{% endif %}>Apprendistato</option>
+        <option value="CO.CO.CO" {% if request.GET.tipo_contratto == "CO.CO.CO" %}selected{% endif %}>CO.CO.CO</option>
+        <option value="Determinato" {% if request.GET.tipo_contratto == "Determinato" %}selected{% endif %}>Determinato</option>
+        <option value="Indeterminato" {% if request.GET.tipo_contratto == "Indeterminato" %}selected{% endif %}>Indeterminato</option>
+        <option value="Occasionale" {% if request.GET.tipo_contratto == "Occasionale" %}selected{% endif %}>Occasionale</option>
+        <option value="P.IVA" {% if request.GET.tipo_contratto == "P.IVA" %}selected{% endif %}>P.IVA</option>
+        <option value="P.IVA*" {% if request.GET.tipo_contratto == "P.IVA*" %}selected{% endif %}>P.IVA*</option>
+        <option value="Servizio civile" {% if request.GET.tipo_contratto == "Servizio civile" %}selected{% endif %}>Servizio civile</option>
+        <option value="Tirocinio" {% if request.GET.tipo_contratto == "Tirocinio" %}selected{% endif %}>Tirocinio</option>
+        <option value="senza" {% if request.GET.tipo_contratto == "senza" %}selected{% endif %}>Senza contratto</option>
+      </select>
+
+      <!-- Tipo pagamento -->
+      <select name="tipo_pagamento" class="px-3 py-2 border rounded bg-white dark:bg-gray-700 dark:text-white">
+        <option value="">Tipo pagamento</option>
+        {% for tipo in tipi_pagamento %}
+          <option value="{{ tipo.id }}" {% if tipo.id|stringformat:"s" == tipo_pagamento %}selected{% endif %}>
+            {{ tipo.nome }}
+          </option>
+        {% endfor %}
+      </select>
+
+      <!-- Pulsanti -->
+      <button type="submit" class="bg-purple-500 hover:bg-purple-600 text-white px-4 py-2 rounded">Filtra</button>
+      <a href="{% url 'storico_pagamenti' %}" class="bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded">Reset</a>
+    </form>
+  </div>
+
+  <!-- 📄 Tabella storico pagamenti e form multiplo -->
+<form method="post" action="{% url 'ripristina_selezionati_pagamenti' %}" class="max-w-full mx-auto" id="form-ripristino-multiplo">
+  {% csrf_token %}
+  <div class="overflow-x-auto">
+    <table class="min-w-full table-auto border border-gray-300 dark:border-gray-700 shadow rounded text-center">
+      <thead class="bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100">
+        <tr>
+          <th scope="col" class="hover:bg-gray-100 dark:hover:bg-gray-700">
+            <input type="checkbox" id="seleziona-tutti-singolo">
+          </th>
+          <th class="px-4 py-2 border-b">Dipendente</th>
+          <th class="px-4 py-2 border-b">Società</th>
+          <th class="px-4 py-2 border-b">Mese / Anno</th>
+          <th class="px-4 py-2 border-b text-right">Data Pagamento</th>
+          <th class="px-4 py-2 border-b text-right">Importo pagato</th>
+          <th class="px-4 py-2 border-b">Tipo Pagamento</th>
+          <th class="px-4 py-2 border-b text-center">Note</th>
+          <th class="px-4 py-2 border-b text-center">Busta Paga</th>
+          <th class="px-4 py-2 border-b text-center">Ripristina pagamento</th>
+        </tr>
+      </thead>
+      <tbody class="bg-white dark:bg-gray-800">
+        {% for pagamento in pagamenti %}
+        <tr class="hover:bg-gray-100 dark:hover:bg-gray-700">
+          <td class="px-4 py-2 border-b text-left">
+            <input type="checkbox" name="storico_pagamento_ids" value="{{ pagamento.id }}" class="seleziona-pagamento">
+            <span class="text-muted me-1">{{ pagamenti.start_index|add:forloop.counter0 }}</span>
+          </td>
+          <td class="px-4 py-2 border-b">
+            {{ pagamento.dipendente.nome }} {{ pagamento.dipendente.cognome }}
+          </td>
+          <td class="px-4 py-2 border-b">{{ pagamento.societa.nome|default:"-" }}</td>
+          <td class="px-4 py-2 border-b">{{ pagamento.mese }}/{{ pagamento.anno }}</td>
+          <td class="px-4 py-2 border-b text-right">{{ pagamento.data_pagamento|date:"d/m/Y"|default:"--" }}</td>
+          <td class="px-4 py-2 border-b text-right">{{ pagamento.importo_pagato|floatformat:2 }} €</td>
+          <td class="px-4 py-2 border-b text-center">
+            {% if pagamento.tipo_pagamento %}
+              {{ pagamento.tipo_pagamento.nome }}
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          <td class="px-4 py-2 border-b text-left">
+            <div class="max-w-[175px] truncate whitespace-nowrap overflow-hidden"
+                 title="{{ pagamento.note_storico_pagamenti|default_if_none:'' }}">
+              {% if pagamento.note_storico_pagamenti and pagamento.note_storico_pagamenti|urlize != pagamento.note_storico_pagamenti %}
+                <span class="text-green-600 hover:underline">
+                  {{ pagamento.note_storico_pagamenti|urlize|safe }}
+                </span>
+              {% else %}
+                {{ pagamento.note_storico_pagamenti|default:"-" }}
+              {% endif %}
+            </div>
+            <button type="button"
+                    class="ml-2 text-blue-600 hover:underline btn-modifica-nota"
+                    data-id="{{ pagamento.id }}"
+                    data-nota="{{ pagamento.note_storico_pagamenti|default_if_none:''|escapejs }}">
+              Visualizza/Modifica✏️
+            </button>
+          </td>
+          <td class="px-4 py-2 border-b text-center">
+            {% if pagamento.busta_paga_pdf %}
+              <a href="{{ pagamento.busta_paga_pdf.file_pdf.url }}" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline mr-4">📄 Visualizza</a>
+              <a href="{{ pagamento.busta_paga_pdf.file_pdf.url }}" download class="text-green-600 hover:underline" aria-label="Scarica busta paga">💾 Scarica</a>
+            {% else %}
+              <span class="text-gray-500 italic">Nessuna busta paga</span>
+            {% endif %}
+          </td>
+          <td class="px-4 py-2 border-b text-center">
+            <!-- Bottone per ripristino singolo, gestito via JS -->
+            <button type="button"
+              class="inline-flex items-center gap-1 px-3 py-1 bg-yellow-500 hover:bg-yellow-600 text-white rounded-md text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-yellow-400 btn-ripristina-singolo"
+              data-id="{{ pagamento.id }}"
+              title="Ripristina pagamento">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v6h6M4 10a8 8 0 0114.32-2.906M20 20v-6h-6" />
+              </svg>
+              Ripristina
+            </button>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="10" class="text-center px-4 py-6 text-gray-500 dark:text-gray-400">Nessun pagamento trovato.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="flex justify-end items-center gap-4 mt-4">
+    <div class="flex gap-2">
+      <button type="button" id="seleziona-tutti" class="px-6 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded font-semibold transition">
+        Seleziona tutti
+      </button>
+
+      <button type="button" id="deseleziona-tutti" class="px-6 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded font-semibold transition">
+        Deseleziona tutti
+      </button>
+    </div>
+
+    <button type="submit" name="azione" value="ripristina_selezionati_pagamenti" class="px-6 py-2 bg-yellow-500 hover:bg-yellow-600 text-white rounded font-semibold transition">
+      Ripristina pagamenti selezionati
+    </button>
+  </div>
+</form>
+
+{% if page_obj.has_other_pages %}
+<div class="mt-6 flex justify-center">
+  <nav class="inline-flex space-x-1 items-center">
+    {% if page_obj.has_previous %}
+      <a href="?{{ filters_query }}&page={{ page_obj.previous_page_number }}"
+        class="px-3 py-1 bg-gray-300 hover:bg-gray-400 text-gray-700 rounded">← Precedente</a>
+    {% endif %}
+
+    {% if page_obj.number > 3 %}
+      <a href="?{{ filters_query }}&page=1"
+        class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded">1</a>
+      {% if page_obj.number > 4 %}
+        <span class="px-2 text-gray-500">...</span>
+      {% endif %}
+    {% endif %}
+
+    {% for num in page_obj.paginator.page_range %}
+      {% if num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+        {% if page_obj.number == num %}
+          <span class="px-3 py-1 bg-blue-500 text-white rounded font-bold">{{ num }}</span>
+        {% else %}
+          <a href="?{{ filters_query }}&page={{ num }}"
+            class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded">{{ num }}</a>
+        {% endif %}
+      {% endif %}
+    {% endfor %}
+
+    {% if page_obj.number < page_obj.paginator.num_pages|add:'-2' %}
+      {% if page_obj.number < page_obj.paginator.num_pages|add:'-3' %}
+        <span class="px-2 text-gray-500">...</span>
+      {% endif %}
+      <a href="?{{ filters_query }}&page={{ page_obj.paginator.num_pages }}"
+        class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded">{{ page_obj.paginator.num_pages }}</a>
+    {% endif %}
+
+    {% if page_obj.has_next %}
+      <a href="?{{ filters_query }}&page={{ page_obj.next_page_number }}"
+        class="px-3 py-1 bg-gray-300 hover:bg-gray-400 text-gray-700 rounded">Successiva →</a>
+    {% endif %}
+  </nav>
+</div>
+{% endif %}
+
+<!-- 📄 Modale modifica nota -->
+<div id="modale-nota-dap" class="hidden fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center">
+  <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-md w-full">
+    <form method="post" action="{% url 'modifica_nota_sp' %}">
+      {% csrf_token %}
+      <input type="hidden" name="id" id="nota-dap-id">
+      <label for="nota-dap-text" class="block mb-2 font-semibold">Nota</label>
+      <textarea name="nota" id="nota-dap-text" rows="4" class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded"></textarea>
+      <div class="mt-4 flex justify-end">
+        <button type="button" onclick="closeModal('modale-nota-dap')" class="mr-2 px-4 py-2 bg-gray-400 text-white rounded">Annulla</button>
+        <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded">Salva</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ✅ Modale importazione pagamenti Excel -->
+<div id="modal-import-pagamenti-excel" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 hidden">
+  <div class="bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 p-6 rounded-xl shadow-xl w-full max-w-2xl">
+    <div class="flex justify-between items-center border-b pb-4 mb-4">
+      <h2 class="text-2xl font-bold">📥 Importa Pagamenti da Excel</h2>
+      <button onclick="closeModal('modal-import-pagamenti-excel')" class="text-3xl text-gray-500 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white transition">&times;</button>
+    </div>
+    <form method="post" action="{% url 'importa_pagamenti_excel' %}" enctype="multipart/form-data" class="space-y-4">
+      {% csrf_token %}
+      <input type="file" name="file_excel" accept=".xlsx, .xls" required class="block w-full text-gray-800 dark:text-gray-100" />
+      <div class="flex justify-end space-x-3 pt-4 border-t">
+        <button type="button" onclick="closeModal('modal-import-pagamenti-excel')" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-white rounded transition">Annulla</button>
+        <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded transition">Importa</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 📦 Esportazione -->
+<a href="{% url 'export_storico_pagamenti_excel' %}?q={{ query }}&mese={{ request.GET.mese }}&anno={{ request.GET.anno }}&societa={{ request.GET.societa }}&tipo_pagamento={{ request.GET.tipo_pagamento }}" class="mt-4 inline-block px-6 py-2 bg-green-600 hover:bg-green-700 text-white rounded font-semibold transition" role="button" aria-label="Scarica file Excel Storico Pagamenti">
+  Scarica file Excel
+</a>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function closeModal(id) {
+    document.getElementById(id)?.classList.add('hidden');
+  }
+
+  function openModal(id) {
+    document.getElementById(id)?.classList.remove('hidden');
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    function apriModaleNotaDap(id, testo) {
+      const campoId = document.getElementById('nota-dap-id');
+      const campoNota = document.getElementById('nota-dap-text');
+      const modale = document.getElementById('modale-nota-dap');
+
+      if (!campoId || !campoNota || !modale) {
+        console.error('Elemento del modale mancante:', { campoId, campoNota, modale });
+        return;
+      }
+
+      campoId.value = id;
+      campoNota.value = testo || '';
+      modale.classList.remove('hidden');
+    }
+
+    document.querySelectorAll('.btn-modifica-nota').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id');
+        const nota = btn.getAttribute('data-nota');
+        apriModaleNotaDap(id, nota);
+      });
+    });
+
+    // Seleziona/deseleziona tutti checkbox
+    document.getElementById('seleziona-tutti').addEventListener('click', function () {
+      document.querySelectorAll('.seleziona-pagamento').forEach(cb => cb.checked = true);
+    });
+
+    document.getElementById('deseleziona-tutti').addEventListener('click', function () {
+      document.querySelectorAll('.seleziona-pagamento').forEach(cb => cb.checked = false);
+    });
+
+    document.getElementById('seleziona-tutti-singolo').addEventListener('change', function () {
+      const seleziona = this.checked;
+      document.querySelectorAll('.seleziona-pagamento').forEach(cb => cb.checked = seleziona);
+    });
+
+    // Gestione ripristino singolo pagamento tramite bottone
+    document.querySelectorAll('.btn-ripristina-singolo').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id');
+        const form = document.getElementById('form-ripristino-multiplo');
+
+        if (!form) {
+          console.error('Form multiplo non trovato!');
+          return;
+        }
+
+        // Deseleziona tutte le checkbox
+        form.querySelectorAll('.seleziona-pagamento').forEach(cb => cb.checked = false);
+        // Seleziona solo la checkbox relativa al pagamento cliccato
+        const checkbox = form.querySelector(`.seleziona-pagamento[value="${id}"]`);
+        if (checkbox) {
+          checkbox.checked = true;
+          // Invia il form con un timeout breve per sicurezza
+          setTimeout(() => form.submit(), 100);
+        } else {
+          console.error('Checkbox per id pagamento non trovata:', id);
+        }
+      });
+    });
+  });
+</script>
+{% endblock %}

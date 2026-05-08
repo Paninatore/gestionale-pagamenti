@@ -1,0 +1,756 @@
+{% extends "CORE/base.html" %}
+
+{% block title %}Dipendenti da pagare{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100 py-10 px-7 sm:px-12 xl:px-24 max-w-full mx-auto w-full">
+
+  <h1 class="text-3xl font-bold mb-2 text-center">Dipendenti da pagare</h1>
+
+  <!-- Resoconto pagamenti -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center mb-6">
+    <div class="p-4 bg-blue-100 dark:bg-blue-900 rounded shadow">
+      <p class="text-lg font-semibold text-blue-800 dark:text-blue-200">Totale complessivo</p>
+      <p class="text-xl font-bold text-blue-700 dark:text-blue-300">{{ totale_complessivo|floatformat:2 }} €</p>
+    </div>
+    <div class="p-4 bg-green-100 dark:bg-green-900 rounded shadow">
+      <p class="text-lg font-semibold text-green-800 dark:text-green-200">Da pagare</p>
+      <p class="text-xl font-bold text-green-700 dark:text-green-300">{{ totale_da_pagare|floatformat:2 }} €</p>
+    </div>
+    <div class="p-4 bg-yellow-100 dark:bg-yellow-900 rounded shadow">
+      <p class="text-lg font-semibold text-yellow-800 dark:text-yellow-200">Da non pagare (piano di rientro)</p>
+      <p class="text-xl font-bold text-yellow-700 dark:text-yellow-300">{{ totale_da_non_pagare|floatformat:2 }} €</p>
+    </div>
+  </div>
+  
+
+  <!-- 📌 Bottoni per società con pagamenti arretrati -->
+  <h1 class="text-3xl font-bold mb-2 text-center">Clicca sulla società per vedere il Resoconto per società</h1>
+  
+  <div id="bottoni-societa" class="flex flex-wrap gap-2 my-6 justify-center "></div>
+
+  <script id="totaliSocietaJson" type="application/json">
+    {{ totali_per_societa_json|safe }}
+  </script>
+
+  
+
+  <!-- 📌 Bottoni per i mesi con pagamenti arretrati -->
+   <h1 class="text-3xl font-bold mb-2 mt-8 text-center">
+  Clicca per visualizzare i pagamenti arretrati per Mese e Anno
+</h1>
+  <div id="bottoni-arretrati" class="flex flex-wrap gap-3 my-6 justify-center"></div>
+
+<div class="overflow-x-auto max-w-full mx-auto mb-6">
+  <div class="flex justify-end mb-4">
+    <button onclick="openModal('modale-inserimento-singolo')" 
+      class="px-6 py-2 bg-green-600 hover:bg-green-700 text-white rounded font-semibold transition">
+      + Aggiungi pagamento manualmente
+    </button>
+  </div>
+
+<div class="flex justify-end mb-4">
+  <button onclick="openModal('modale-importa-pagamento-pdf')" 
+    class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded font-semibold transition">
+    Importa pagamenti effettuati da PDF
+  </button>
+</div>
+
+
+
+  <!-- 🔍 Ricerca e filtri -->
+<table class="flex flex-col items-center space-y-4 mb-6">
+  <!-- 🔍 Ricerca -->
+<form method="get" class="w-full max-w-7xl mx-auto">
+  <div class="flex justify-center space-x-7">
+    <input 
+      type="text" 
+      name="q" 
+      value="{{ query }}" 
+      class="flex-grow px-4 py-2 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 dark:text-white focus:outline-none" 
+      placeholder="Cerca per nome, cognome o codice fiscale..."
+      aria-label="Ricerca dipendente"
+    >
+    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-semibold transition" aria-label="Cerca">
+      🔍 Cerca
+    </button>
+  </div>
+</form>
+
+<!-- Filtri -->
+<div class="mt-10">
+  <form method="get" class="w-full max-w-7xl mx-auto">
+    <div class="flex flex-wrap items-center space-x-4 gap-y-4 justify-center">
+
+    <select id="societa-multi" name="societa" multiple aria-label="Seleziona società" class="min-w-[170px]">
+      {% for soc in societa_list %}
+        <option value="{{ soc.pk }}" {% if soc.pk|stringformat:"s" in societa_selezionate %}selected{% endif %}>
+          {{ soc.nome }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <select name="mese" class="px-3 py-2 border rounded bg-white dark:bg-gray-700 dark:text-white min-w-[130px]" aria-label="Seleziona mese">
+      <option value="">Seleziona il mese</option>
+      {% for num, nome in mesi %}
+      <option value="{{ num }}" {% if request.GET.mese == num|stringformat:"s" %}selected{% endif %}>{{ num }} - {{ nome }}</option>
+      {% endfor %}
+    </select>
+
+    <select name="anno" class="px-3 py-2 border rounded bg-white dark:bg-gray-700 dark:text-white min-w-[100px]" aria-label="Seleziona anno">
+      <option value="" disabled {% if not request.GET.anno %}selected{% endif %}>Seleziona l'anno</option>
+      {% for a in anni_disponibili %}
+      <option value="{{ a }}" {% if request.GET.anno == a|stringformat:"s" %}selected{% endif %}>{{ a }}</option>
+      {% endfor %}
+    </select>
+
+    <select name="stato" class="px-3 py-2 border rounded bg-white dark:bg-gray-700 dark:text-white min-w-[140px]" aria-label="Seleziona stato pagamento">
+      <option value="" {% if not stato_corrente %}selected{% endif %}>Stato pagamento</option>
+      <option value="non_pagato" {% if stato_corrente == "non_pagato" %}selected{% endif %}>Non pagato</option>
+      <option value="da_pagare" {% if stato_corrente == "da_pagare" %}selected{% endif %}>Da pagare</option>
+      <option value="parzialmente_pagato" {% if stato_corrente == "parzialmente_pagato" %}selected{% endif %}>Parzialmente pagato</option>
+      <option value="da_non_pagare" {% if stato_corrente == "da_non_pagare" %}selected{% endif %}>Da non pagare</option>
+    </select>
+
+    <select name="tipo_contratto" class="px-3 py-2 border rounded bg-white dark:bg-gray-700 dark:text-white min-w-[160px]" aria-label="Tipo contratto">
+      <option value="">Tutti i contratti</option>
+      <option value="Apprendistato" {% if request.GET.tipo_contratto == "Apprendistato" %}selected{% endif %}>Apprendistato</option>
+      <option value="CO.CO.CO" {% if request.GET.tipo_contratto == "CO.CO.CO" %}selected{% endif %}>CO.CO.CO</option>
+      <option value="Determinato" {% if request.GET.tipo_contratto == "Determinato" %}selected{% endif %}>Determinato</option>
+      <option value="Indeterminato" {% if request.GET.tipo_contratto == "Indeterminato" %}selected{% endif %}>Indeterminato</option>
+      <option value="Occasionale" {% if request.GET.tipo_contratto == "Occasionale" %}selected{% endif %}>Occasionale</option>
+      <option value="P.IVA" {% if request.GET.tipo_contratto == "P.IVA" %}selected{% endif %}>P.IVA</option>
+      <option value="P.IVA*" {% if request.GET.tipo_contratto == "P.IVA*" %}selected{% endif %}>P.IVA*</option>
+      <option value="Servizio civile" {% if request.GET.tipo_contratto == "Servizio civile" %}selected{% endif %}>Servizio civile</option>
+      <option value="Tirocinio" {% if request.GET.tipo_contratto == "Tirocinio" %}selected{% endif %}>Tirocinio</option>
+      <option value="senza" {% if request.GET.tipo_contratto == "senza" %}selected{% endif %}>Senza contratto</option>
+    </select>
+
+    <select name="piva_iban" class="px-3 py-2 border rounded bg-white dark:bg-gray-700 dark:text-white min-w-[130px]" aria-label="Filtro P.IVA / IBAN">
+      <option value="">P.IVA / IBAN</option>
+      <option value="iban" {% if piva_iban_filter == "iban" %}selected{% endif %}>IBAN</option>
+      <option value="piva" {% if piva_iban_filter == "piva" %}selected{% endif %}>Partita IVA</option>
+      <option value="entrambi" {% if piva_iban_filter == "entrambi" %}selected{% endif %}>Entrambi</option>
+    </select>
+
+    <select name="tipo_pagamento" class="px-3 py-2 border rounded bg-white dark:bg-gray-700 dark:text-white min-w-[140px]" aria-label="Tipo pagamento">
+      <option value="">Tipo pagamento</option>
+      {% for tipo in tipi_pagamento %}
+      <option value="{{ tipo.id }}" {% if tipo.id|stringformat:"s" == tipo_pagamento %}selected{% endif %}>{{ tipo.nome }}</option>
+      {% endfor %}
+    </select>
+
+    <button type="submit" class="bg-purple-500 hover:bg-purple-600 text-white px-6 py-2 rounded font-semibold transition" aria-label="Applica filtri">
+      Filtra
+    </button>
+
+    <a href="{% url 'dipendenti_da_pagare' %}" class="bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded self-center" aria-label="Reset filtri">
+      Reset
+    </a>
+
+  </div>
+</form>
+</div>
+
+
+
+<!-- 📄 Tabella pagamenti con form per aggiornamento -->
+<form method="post" action="{% url 'aggiorna_pagamenti' %}" class="max-w-full mx-auto" aria-label="Form aggiornamento pagamenti">
+  {% csrf_token %}
+  <!-- 🔁 Campi nascosti per conservare i filtri al redirect -->
+  <input type="hidden" name="q" value="{{ query }}">
+  <input type="hidden" name="mese" value="{{ request.GET.mese }}">
+  <input type="hidden" name="anno" value="{{ request.GET.anno }}">
+  <input type="hidden" name="societa" value="{{ request.GET.societa }}">
+  <input type="hidden" name="stato" value="{{ request.GET.stato }}">
+  <input type="hidden" name="piva_iban" value="{{ request.GET.piva_iban }}">
+  <input type="hidden" name="tipo_contratto" value="{{ request.GET.tipo_contratto }}">
+  <input type="hidden" name="tipo_pagamento" value="{{ request.GET.tipo_pagamento }}">
+    <div class="overflow-x-auto">
+      <table class="min-w-full table-auto border border-gray-300 dark:border-gray-700 shadow rounded text-sm">
+        <thead class="bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100">
+          <tr>
+            <th class="px-4 py-2 border-b text-left">
+              <input id="select-all" type="checkbox" class="h-4 w-4 text-purple-600 focus:ring-purple-500 border-gray-300 rounded" />
+            </th>
+            <th class="px-4 py-2 border-b cursor-pointer" data-column="dipendente" data-type="text">
+              Dipendente ⬍
+            </th>
+            <th class="px-4 py-2 border-b cursor-pointer" data-column="societa" data-type="text">
+              Società⬍
+            </th>
+            <th class="px-4 py-2 border-b">Mese/Anno</th>
+            <th class="px-4 py-2 border-b text-right">
+              <a href="?order_by={% if order_by == 'importo_asc' %}importo_desc{% else %}importo_asc{% endif %}">
+                Importo da pagare ⬍
+                {% if order_by == "importo_asc" or order_by == "importo_desc" %}
+                  {% if order_by == "importo_asc" %}⬆{% else %}⬇{% endif %}
+                {% endif %}
+              </a>
+            </th>
+            <th class="px-4 py-2 border-b text-right">Importo pagato </th>
+            <th class="px-4 py-2 border-b text-center">Inserisci importo pagato</th>
+            <th class="px-4 py-2 border-b text-right">
+              <a href="?order_by={% if order_by == 'residuo_asc' %}residuo_desc{% else %}residuo_asc{% endif %}">
+                Residuo ⬍
+                {% if order_by == "residuo_asc" or order_by == "residuo_desc" %}
+                  {% if order_by == "residuo_asc" %}⬆{% else %}⬇{% endif %}
+                {% endif %}
+              </a>
+            </th>
+            <th class="px-4 py-2 border-b cursor-pointer" data-column="stato_pagamento" data-type="text">
+              Stato pagamento ⬍
+            </th>
+            <th class="px-4 py-2 border-b">Tipo Pagamento</th>
+            <th class="px-4 py-2 border-b">Note</th>
+            <th class="px-4 py-2 border-b text-center">Busta Paga</th>
+          </tr>
+        </thead>
+        <tbody class="bg-white dark:bg-gray-800 ">
+          {% for pagamento in pagamenti %}
+          <tr class="hover:bg-gray-100 dark:hover:bg-gray-700">
+            <td class="px-4 py-2 border-b text-left">
+              <input type="checkbox" name="pagamento_ids" value="{{ pagamento.pk }}" class="h-4 w-4 text-purple-600 focus:ring-purple-500 border-gray-300 rounded pagamento-checkbox" />
+              <span class="text-muted me-1">{{ pagamenti.start_index|add:forloop.counter0}}</span>
+            </td>
+            <td class="px-4 py-2 border-b" data-colname="dipendente">
+              {% if pagamento.dipendente and pagamento.dipendente.pk %}
+                <a href="{% url 'dipendenti_lista_pagamenti' pagamento.dipendente.pk %}" class="text-blue-600 hover:underline" title="Visualizza lista completa per {{ pagamento.dipendente.nome }} {{ pagamento.dipendente.cognome }}">
+                  {{ pagamento.dipendente.nome }} {{ pagamento.dipendente.cognome }}
+                </a>
+              {% else %}
+                <span class="text-red-600">[Dipendente non valido]</span>
+              {% endif %}
+            </td>
+            <td class="px-4 py-2 border-b" data-colname="societa">
+              {% if pagamento.societa %}
+                {{ pagamento.societa.nome }}
+              {% else %}
+                -
+              {% endif %}
+            </td>
+            <td class="px-4 py-2 border-b text-right">{{ pagamento.mese }}/{{ pagamento.anno }}</td>
+            <td class="px-4 py-2 border-b text-right">{{ pagamento.importo_da_pagare|floatformat:2 }} €</td>
+            <td class="px-4 py-2 border-b text-right">{{ pagamento.importo_pagato|floatformat:2 }} €</td>
+            <td class="px-4 py-2 border-b text-center">
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                name="importo_pagato_{{ pagamento.pk }}"
+                placeholder="€"
+                class="w-20 px-2 py-1 border border-gray-300 rounded text-gray-900 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                value="{{ pagamento.importo_pagato|floatformat:2 }} "
+              />
+            </td>
+            <td class="px-4 py-2 border-b text-right">{{ pagamento.importo_residuo|floatformat:2 }} €</td>
+            <td class="px-4 py-2 border-b text-center" data-colname="stato_pagamento">
+              {% if pagamento.stato_pagamento == "Pagato" %}
+                <span class="inline-block px-2 py-1 text-xs font-semibold text-green-800 bg-green-200 rounded">Pagato</span>
+              {% elif pagamento.stato_pagamento == "Parzialmente pagato" %}
+                <span class="inline-block px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-300 rounded">Parzialmente pagato</span>
+              {% elif pagamento.stato_pagamento == "Da non pagare" %}
+                <span class="inline-block px-2 py-1 text-xs font-semibold text-gray-800 bg-gray-300 rounded">Da non pagare</span>
+              {% else %}
+                <span class="inline-block px-2 py-1 text-xs font-semibold text-red-800 bg-red-200 rounded">Da pagare</span>
+              {% endif %}
+            </td>
+            <td class="px-4 py-2 border-b text-center">
+              {% if pagamento.tipo_pagamento %}
+                {{ pagamento.tipo_pagamento.nome }}
+              {% else %}
+                -
+              {% endif %}
+            </td>
+            <td class="note-cell border-b py-2 min-h-[48px]">
+              <div class="max-w-[175px] truncate whitespace-nowrap overflow-hidden"
+                  title="{{ pagamento.note_da_pagare|default_if_none:'' }}">
+                {% if pagamento.note_da_pagare and pagamento.note_da_pagare|urlize != pagamento.note_da_pagare %}
+                  <span class="text-green-600 hover:underline">
+                    {{ pagamento.note_da_pagare|urlize|safe }}
+                  </span>
+                {% else %}
+                  {{ pagamento.note_da_pagare |default:"-"}}
+                {% endif %}
+              </div>
+            <button type="button"
+                    class="btn-modifica-nota text-blue-600 hover:underline"
+                    data-id="{{ pagamento.id }}"
+                    data-nota="{{ pagamento.note_da_pagare|default_if_none:''|escapejs }}">
+              Visualizza/Modifica✏️ 
+            </button>
+            </td>
+            <td class="px-4 py-2 border-b text-center">
+              {% if pagamento.busta_paga_pdf and pagamento.busta_paga_pdf.file_pdf %}
+                <a href="{{ pagamento.busta_paga_pdf.file_pdf.url }}" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">
+                  <span class="mr-3"><br> <strong> 📄 Visualizza</strong> <br>
+                </a>
+                <!-- Scarica -->
+                <a href="{{ pagamento.busta_paga_pdf.file_pdf.url }}" download
+                class="text-green-600 hover:underline" aria-label="Scarica busta paga">
+                <span class="mr-6"> 💾 <strong>Scarica</strong> 
+                </a>  
+              {% else %}
+                -
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="12" class="text-center px-4 py-6 text-gray-500 dark:text-gray-400">
+              Nessun pagamento da mostrare.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+{% if page_obj.has_other_pages %}
+  <div class="mt-6 flex justify-center">
+    <nav class="inline-flex space-x-1">
+      {% with filters_query|default:'' as fq %}
+
+        {# Prima pagina #}
+        {% if page_obj.number != 1 %}
+          <a href="?{% if fq %}{{ fq }}&{% endif %}page=1"
+             class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded">1</a>
+        {% else %}
+          <span class="px-3 py-1 bg-blue-500 text-white rounded font-bold">1</span>
+        {% endif %}
+
+        {# Pagina precedente #}
+        {% if page_obj.has_previous %}
+          <a href="?{% if fq %}{{ fq }}&{% endif %}page={{ page_obj.previous_page_number }}"
+             class="px-3 py-1 bg-gray-300 hover:bg-gray-400 text-gray-700 rounded">← Precedente</a>
+        {% endif %}
+
+        {# Pagine centrali con ellissi implicita (solo +-2 intorno alla pagina attuale) #}
+        {% for num in page_obj.paginator.page_range %}
+          {% if num != 1 and num != page_obj.paginator.num_pages %}
+            {% if page_obj.number == num %}
+              <span class="px-3 py-1 bg-blue-500 text-white rounded font-bold">{{ num }}</span>
+            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+              <a href="?{% if fq %}{{ fq }}&{% endif %}page={{ num }}"
+                 class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded">{{ num }}</a>
+            {% endif %}
+          {% endif %}
+        {% endfor %}
+
+        {# Pagina successiva #}
+        {% if page_obj.has_next %}
+          <a href="?{% if fq %}{{ fq }}&{% endif %}page={{ page_obj.next_page_number }}"
+             class="px-3 py-1 bg-gray-300 hover:bg-gray-400 text-gray-700 rounded">Successiva →</a>
+        {% endif %}
+
+        {# Ultima pagina #}
+        {% if page_obj.number != page_obj.paginator.num_pages %}
+          <a href="?{% if fq %}{{ fq }}&{% endif %}page={{ page_obj.paginator.num_pages }}"
+             class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded">{{ page_obj.paginator.num_pages }}</a>
+        {% else %}
+          <span class="px-3 py-1 bg-blue-500 text-white rounded font-bold">{{ page_obj.paginator.num_pages }}</span>
+        {% endif %}
+
+      {% endwith %}
+    </nav>
+  </div>
+{% endif %}
+
+
+    </div>
+
+    <div class="mt-4 flex justify-end space-x-2">
+      <button type="submit" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded font-semibold transition focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2">
+        Aggiorna pagamenti
+      </button>
+      
+      <button type="submit" formaction="{% url 'segna_selezionati_pagati' %}" class="px-6 py-2 bg-green-600 hover:bg-green-700 text-white rounded font-semibold transition">
+        Segna come "pagato"
+      </button>
+
+      <button type="submit" formaction="{% url 'segna_selezionati_da_non_pagare' %}" class="px-6 py-2 bg-yellow-600 hover:bg-yellow-700 text-white rounded font-semibold transition">
+      Segna come <br>"Da non pagare"
+      </button>
+
+      <button type="submit" formaction="{% url 'segna_selezionati_da_pagare' %}" class="px-6 py-2 bg-red-400 hover:bg-red-500 text-white rounded font-semibold transition">
+      Segna come <br>"Da pagare" 
+      </button>
+
+      <button type="button" id="seleziona-tutti" class="px-6 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded font-semibold transition focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2">
+        Seleziona tutti
+      </button>
+
+      <button type="button" id="deseleziona-tutti" class="px-6 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded font-semibold transition focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2">
+        Deseleziona tutti
+      </button>
+
+      <button type="submit" name="azione" value="elimina" class="px-6 py-2 bg-red-600 hover:bg-red-700 text-white rounded font-semibold transition" onclick="return confirm('Sei sicuro di voler eliminare i pagamenti selezionati?');">
+        Elimina selezionati
+      </button>
+
+    </div>
+  </form>
+
+<div class="text-left space-x-4 mt-4">
+  <a href="{% url 'export_sepa_xml' %}" 
+     class="inline-block px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded font-semibold transition" 
+     role="button" aria-label="Scarica file SEPA">
+    Scarica file SEPA
+  </a>
+
+  <a href="{% url 'export_dipendenti_xlsx' %}?q={{ query|default_if_none:'' }}&mese={{ request.GET.mese }}&anno={{ request.GET.anno }}&societa={{ request.GET.societa }}&stato={{ request.GET.stato }}&piva_iban={{ request.GET.piva_iban }}&tipo_contratto={{ request.GET.tipo_contratto }}&tipo_pagamento={{ request.GET.tipo_pagamento }}"
+     class="inline-block px-6 py-2 bg-green-600 hover:bg-green-700 text-white rounded font-semibold transition"
+     role="button" aria-label="Scarica file Excel Dipendenti da pagare">
+    Scarica file Excel
+  </a>
+</div>
+
+</div>
+
+<!-- MODALE INSERIMENTO SINGOLO -->
+  <div id="modale-inserimento-singolo" class="hidden fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center overflow-auto">
+    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg max-w-md w-full max-h-[90vh] overflow-y-auto p-6">
+      <form method="post" action="{% url 'aggiungi_manualmente_da_pagare' %}">
+        {% csrf_token %}
+        <h2 class="text-xl font-bold mb-4">Aggiungi manualmente il pagamento</h2>
+
+        <label for="codice_fiscale" class="block font-semibold mb-1">Codice Fiscale</label>
+        <input type="text" id="codice_fiscale" name="codice_fiscale" required class="w-full mb-3 px-3 py-2 border rounded" />
+
+        <label for="mese" class="block font-semibold mb-1">Mese</label>
+        <input type="number" id="mese" name="mese" min="1" max="12" required class="w-full mb-3 px-3 py-2 border rounded" />
+
+        <label for="anno" class="block font-semibold mb-1">Anno</label>
+        <input type="number" id="anno" name="anno" min="2000" max="2100" required class="w-full mb-3 px-3 py-2 border rounded" />
+
+        <label for="importo" class="block font-semibold mb-1">Importo</label>
+        <input type="number" id="importo" name="importo" step="0.01" min="0" required class="w-full mb-3 px-3 py-2 border rounded" />
+
+        <label for="societa" class="block font-semibold mb-1">Società</label>
+        <select id="societa" name="societa" required class="w-full mb-3 px-3 py-2 border rounded">
+          <option value="">Seleziona società</option>
+          {% for soc in societa_list %}
+            <option value="{{ soc.pk }}">{{ soc.nome }}</option>
+          {% endfor %}
+        </select>
+
+        <label for="mesi_ricorrenza" class="block font-semibold mb-1">Mesi ricorrenza</label>
+        <input type="number" id="mesi_ricorrenza" name="mesi_ricorrenza" min="1" value="1" class="w-full mb-3 px-3 py-2 border rounded" />
+
+        <label for="tipo_pagamento" class="block font-semibold mb-1">Tipo pagamento</label>
+        <select id="tipo_pagamento" name="tipo_pagamento" class="w-full mb-3 px-3 py-2 border rounded">
+          <option value="">Seleziona tipo pagamento</option>
+          {% for tipo in tipi_pagamento %}
+            <option value="{{ tipo.pk }}">{{ tipo.nome }}</option>
+          {% endfor %}
+        </select>
+
+        <label for="note" class="block font-semibold mb-1">Note</label>
+        <textarea id="note" name="note" rows="3" class="w-full mb-4 px-3 py-2 border rounded"></textarea>
+
+        <div class="flex justify-end space-x-2">
+          <button type="button" onclick="resetAndCloseModal('modale-inserimento-singolo')" class="px-4 py-2 bg-gray-400 text-white rounded">Annulla</button>
+          <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded">Salva</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+<!-- 🔧 Modale modifica nota -->
+<div id="modale-nota-dap" class="hidden fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center">
+  <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-lg max-w-md w-full">
+    <form method="post" action="{% url 'modifica_nota_dap' %}">
+      {% csrf_token %}
+      <input type="hidden" name="id" id="nota-dap-id">
+      <label for="nota-dap-text" class="block mb-2 font-semibold">Nota</label>
+      <textarea name="nota" id="nota-dap-text" rows="4"
+                class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded"></textarea>
+      <div class="mt-4 flex justify-end">
+        <button type="button" onclick="closeModal('modale-nota-dap')" class="mr-2 px-4 py-2 bg-gray-400 text-white rounded">Annulla</button>
+        <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded">Salva</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modale importazione pagamento effettuato -->
+<div id="modale-importa-pagamento-pdf" class="hidden fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center">
+  <div class="bg-white p-6 rounded-lg shadow-lg max-w-md w-full">
+    <h2 class="text-lg font-semibold mb-4">Importa conferma pagamento (PDF)</h2>
+    <form method="POST" action="{% url 'importa_pagamento_pdf' %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="file" name="file_pdf" accept=".pdf" multiple class="mb-4 w-full border rounded px-3 py-2">
+      <div class="flex justify-end">
+        <button type="submit" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded mr-2">Importa</button>
+        <button type="button" onclick="closeModal('modale-importa-pagamento-pdf')" class="bg-gray-300 hover:bg-gray-400 px-4 py-2 rounded">Annulla</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+{{ mesi_arretrati|json_script:"mesiArretratiJson" }}
+
+{% block extra_scripts %}
+<script>
+  // ✅ Ordinamento client-side delle colonne cliccabili nella tabella
+  document.querySelectorAll('th[data-column]').forEach(header => {
+    header.addEventListener('click', () => {
+      const colName = header.getAttribute('data-column');
+      const type = header.getAttribute('data-type') || 'text';
+      const table = header.closest('table');
+      const tbody = table.querySelector('tbody');
+      const rows = Array.from(tbody.querySelectorAll('tr'));
+      const ascending = !header.classList.contains('asc');
+
+      // Reset classi asc/desc
+      table.querySelectorAll('th[data-column]').forEach(th => th.classList.remove('asc', 'desc'));
+      header.classList.toggle('asc', ascending);
+      header.classList.toggle('desc', !ascending);
+
+      // Ordinamento effettivo dei valori
+      rows.sort((a, b) => {
+        const aText = a.querySelector(`td[data-colname="${colName}"]`)?.innerText.trim() || '';
+        const bText = b.querySelector(`td[data-colname="${colName}"]`)?.innerText.trim() || '';
+        if (type === 'number') {
+          return ascending ? parseFloat(aText) - parseFloat(bText) : parseFloat(bText) - parseFloat(aText);
+        }
+        return ascending ? aText.localeCompare(bText) : bText.localeCompare(aText);
+      });
+
+      rows.forEach(row => tbody.appendChild(row));
+    });
+  });
+
+  // ✅ Gestione checkbox "seleziona/deseleziona tutti"
+  const selectAllCheckbox = document.getElementById('select-all');
+  const pagamentoCheckboxes = document.querySelectorAll('.pagamento-checkbox');
+  const btnSelezionaTutti = document.getElementById('seleziona-tutti');
+  const btnDeselezionaTutti = document.getElementById('deseleziona-tutti');
+
+  if (selectAllCheckbox && btnSelezionaTutti && btnDeselezionaTutti) {
+    selectAllCheckbox.addEventListener('change', () => {
+      pagamentoCheckboxes.forEach(cb => cb.checked = selectAllCheckbox.checked);
+    });
+
+    btnSelezionaTutti.addEventListener('click', () => {
+      pagamentoCheckboxes.forEach(cb => cb.checked = true);
+      selectAllCheckbox.checked = true;
+    });
+
+    btnDeselezionaTutti.addEventListener('click', () => {
+      pagamentoCheckboxes.forEach(cb => cb.checked = false);
+      selectAllCheckbox.checked = false;
+    });
+  }
+
+  // ✅ Funzione generica: resetta tutti i campi di un form
+  function resetForm(form) {
+    form.querySelectorAll('input, select, textarea').forEach(el => {
+      if (el.type === 'checkbox' || el.type === 'radio') {
+        el.checked = false;
+      } else {
+        el.value = '';
+      }
+    });
+  }
+
+  // ✅ Chiude il modale e resetta i campi
+  function resetAndCloseModal(id) {
+    const modal = document.getElementById(id);
+    if (!modal) return;
+    const form = modal.querySelector('form');
+    if (form) resetForm(form);
+    modal.classList.add('hidden');
+    document.body.classList.remove('overflow-hidden');
+  }
+
+  // ✅ Versione base di chiusura modale
+  function closeModal(id) {
+    const modal = document.getElementById(id);
+    if (!modal) return;
+    const form = modal.querySelector('form');
+    if (form) resetForm(form);
+    modal.classList.add('hidden');
+    document.body.classList.remove('overflow-hidden');
+  }
+
+  // ✅ Apre un modale e disabilita lo scroll del body
+  function openModal(id) {
+    const modal = document.getElementById(id);
+    if (modal) {
+      modal.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+    }
+  }
+
+  // ✅ Gestione apertura modale per modifica note (Dipendenti da pagare)
+  document.addEventListener('DOMContentLoaded', () => {
+    function apriModaleNotaDap(id, testo) {
+      const campoId = document.getElementById('nota-dap-id');
+      const campoNota = document.getElementById('nota-dap-text');
+      const modale = document.getElementById('modale-nota-dap');
+      if (!campoId || !campoNota || !modale) {
+        console.error('Elemento del modale mancante:', { campoId, campoNota, modale });
+        return;
+      }
+      campoId.value = id;
+      campoNota.value = testo || '';
+      modale.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+    }
+
+    document.querySelectorAll('.btn-modifica-nota').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id');
+        const nota = btn.getAttribute('data-nota');
+        apriModaleNotaDap(id, nota);
+      });
+    });
+  });
+
+  // ✅ Permette di aprire il link delle note cliccando la cella (non se clicchi un pulsante dentro)
+  document.querySelectorAll('.note-cell').forEach(cell => {
+    const link = cell.querySelector('a');
+    if (link) {
+      cell.addEventListener('click', (e) => {
+        if (!e.target.closest('button') && !e.target.closest('a')) {
+          window.open(link.href, '_blank');
+        }
+      });
+    }
+  });
+
+  // ✅ Bottoni dinamici per i mesi in cui ci sono arretrati
+document.addEventListener("DOMContentLoaded", function () {
+  const mesiArretratiEl = document.getElementById('mesiArretratiJson');
+  if (!mesiArretratiEl) return;
+
+  const mesiArretrati = JSON.parse(mesiArretratiEl.textContent);
+  const mesiNomi = {
+    1: "Gennaio", 2: "Febbraio", 3: "Marzo", 4: "Aprile",
+    5: "Maggio", 6: "Giugno", 7: "Luglio", 8: "Agosto",
+    9: "Settembre", 10: "Ottobre", 11: "Novembre", 12: "Dicembre"
+  };
+
+  const container = document.getElementById("bottoni-arretrati");
+  if (!container || mesiArretrati.length === 0) return;
+
+  // Ottieni tutti i mesi e anni attivi dall'URL
+  const params = new URLSearchParams(window.location.search);
+  const mesiAttivi = params.getAll("mese").map(Number);
+  const anniAttivi = params.getAll("anno").map(Number);
+
+  mesiArretrati.forEach(([mese, anno]) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+
+    // Controlla se mese/anno è già selezionato
+    const isActive = mesiAttivi.includes(mese) && anniAttivi.includes(anno);
+
+    btn.className =
+      "px-4 py-2 rounded font-semibold text-sm transition hover:translate-y-[-1px] hover:shadow-md " +
+      "dark:text-red-200 dark:hover:bg-red-800 " +
+      (isActive
+        ? "bg-red-600 text-white dark:bg-red-700"
+        : "bg-red-100 text-red-800 hover:bg-red-200 dark:bg-red-900");
+
+    btn.textContent = `${mesiNomi[mese]}/${anno}`;
+
+    btn.addEventListener("click", () => {
+      let newMesi = [...mesiAttivi];
+      let newAnni = [...anniAttivi];
+
+      if (isActive) {
+        // Rimuovi il mese+anno dalla selezione
+        newMesi = newMesi.filter(m => m !== mese);
+        newAnni = newAnni.filter(a => a !== anno);
+      } else {
+        // Aggiungi il mese+anno alla selezione
+        newMesi.push(mese);
+        newAnni.push(anno);
+      }
+
+      // Ricostruisci i parametri della query mantenendo gli altri filtri
+      const newParams = new URLSearchParams(window.location.search);
+
+      // Rimuovi tutti i vecchi parametri mese e anno
+      newParams.delete("mese");
+      newParams.delete("anno");
+
+      // Aggiungi i nuovi parametri mese e anno multipli
+      newMesi.forEach(m => newParams.append("mese", m));
+      newAnni.forEach(a => newParams.append("anno", a));
+
+      // Aggiorna la URL
+      window.location.search = newParams.toString();
+    });
+
+    container.appendChild(btn);
+  });
+});
+
+  // ✅ Bottoni dinamici per società filtrabili
+document.addEventListener('DOMContentLoaded', () => {
+  const container = document.getElementById("bottoni-societa");
+  const totaliSocietaEl = document.getElementById('totaliSocietaJson');
+  if (!container || !totaliSocietaEl) return;
+
+  const totaliSocieta = JSON.parse(totaliSocietaEl.textContent);
+
+  // Leggi parametri URL già selezionati
+  const urlParams = new URLSearchParams(window.location.search);
+  const selectedIds = urlParams.get("societa")?.split(',').map(id => parseInt(id)) || [];
+
+  totaliSocieta.forEach(({ id, nome, totale }) => {
+    const btn = document.createElement("a");
+    btn.href = "#"; // Intercettiamo noi il click
+    btn.dataset.id = id;
+    btn.textContent = `${nome}: ${totale.toFixed(0)} €`;
+
+    // Classi base
+    btn.className = "px-4 py-2 rounded font-semibold text-sm transition hover:bg-blue-200 hover:translate-y-[-1px] hover:shadow-md dark:hover:bg-blue-800";
+    // Attiva se già selezionata
+    if (selectedIds.includes(id)) {
+      btn.classList.add("bg-blue-700", "text-white");
+    } else {
+      btn.classList.add("bg-blue-100", "text-blue-800", "dark:bg-blue-900", "dark:text-blue-200");
+    }
+
+    // Click handler: toggle selezione
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      const id = parseInt(btn.dataset.id);
+      const index = selectedIds.indexOf(id);
+
+      if (index > -1) {
+        selectedIds.splice(index, 1); // rimuovi
+      } else {
+        selectedIds.push(id); // aggiungi
+      }
+
+      // Aggiorna URL e ricarica
+      const newParams = new URLSearchParams(window.location.search);
+      if (selectedIds.length > 0) {
+        newParams.set("societa", selectedIds.join(","));
+      } else {
+        newParams.delete("societa");
+      }
+
+      window.location.search = newParams.toString(); // forza reload con nuovo filtro
+    });
+
+    container.appendChild(btn);
+  });
+});
+
+  // ✅ Inizializzazione select multipla con TomSelect
+  new TomSelect("#societa-multi", {
+    plugins: ['remove_button'],
+    placeholder: "Seleziona una o più società",
+    persist: false,
+    create: false
+  });
+
+</script>
+{% endblock %}
+{% endblock %}

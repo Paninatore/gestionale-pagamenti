@@ -1,0 +1,204 @@
+{% extends "core/base.html" %}
+{% block title %}Lista Pagamenti{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto my-12 bg-white dark:bg-gray-800 rounded-lg shadow-lg p-8 text-gray-800 dark:text-gray-100">
+  <h1 class="text-3xl font-bold mb-6 text-center">
+    📊 Pagamenti per 
+    <a href="{% url 'dipendente_detail' dipendente.pk %}" 
+       class="text-blue-600 hover:underline dark:text-blue-400" title="Visualizza dettagli dipendente">
+      {{ dipendente.nome }} {{ dipendente.cognome }} 
+    </a>
+  </h1>
+
+  <!-- 🚫 Pagamenti da NON Effettuare -->
+  <h2 class="text-2xl font-semibold mb-4">🚫 Pagamenti da NON Effettuare</h2>
+  {% if pagamenti_da_non_pagare %}
+    <table class="w-full table-auto text-left border-collapse mb-8">
+      <thead class="bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100">
+        <tr>
+          <th class="px-4 py-2 border-b text-center">Importo</th>
+          <th class="px-4 py-2 border-b text-center">Società</th>
+          <th class="px-4 py-2 border-b text-center">Tipo di pagamento</th>
+          <th class="px-4 py-2 border-b text-center">Note</th>
+          <th class="px-4 py-2 border-b text-center">Mese / Anno</th>
+        </tr>
+      </thead>
+      <tbody class="bg-white dark:bg-gray-800">
+        {% for pagamento in pagamenti_da_non_pagare %}
+          <tr class="hover:bg-gray-100 dark:hover:bg-gray-700">
+            <td class="px-4 py-2 border-b text-center">{{ pagamento.importo_da_pagare }} €</td>
+            <td class="px-4 py-2 border-b text-center">
+              {% if pagamento.societa %}{{ pagamento.societa.nome }}{% else %}-{% endif %}
+            </td>
+            <td class="px-4 py-2 border-b text-center">{{ pagamento.tipo_pagamento }}</td>
+            <td class="note-cell border-b py-2 min-h-[48px]">
+              <div class="max-w-[175px] truncate whitespace-nowrap overflow-hidden"
+                  title="{{ pagamento.note_da_pagare|default_if_none:'' }}">
+                {% if pagamento.note_da_pagare and pagamento.note_da_pagare|urlize != pagamento.note_da_pagare %}
+                  <span class="text-green-600 hover:underline">
+                    {{ pagamento.note_da_pagare|urlize|safe }}
+                  </span>
+                {% else %}
+                  {{ pagamento.note_da_pagare |default:"-"}}
+                {% endif %}
+              </div>
+            </td>
+            <td class="px-4 py-2 border-b text-center">{{ pagamento.mese }} / {{ pagamento.anno }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="mb-8 text-gray-500 dark:text-gray-400">Nessun pagamento da NON effettuare.</p>
+  {% endif %}
+
+   <div class="pagination mt-6 text-center space-x-4">
+  {% if pagamenti_da_non_pagare.has_previous %}
+    <a href="?page_non_pagare={{ pagamenti_da_non_pagare.previous_page_number }}{% if request.GET.page_da_pagare %}&page_da_pagare={{ request.GET.page_da_pagare }}{% endif %}" class="px-3 py-1 bg-gray-300 hover:bg-gray-400 text-gray-700 rounded">« Precedente</a>
+  {% endif %}
+
+  <span>Pagina {{ pagamenti_da_non_pagare.number }} di {{ pagamenti_da_non_pagare.paginator.num_pages }}</span>
+
+  {% if pagamenti_da_non_pagare.has_next %}
+    <a href="?page_non_pagare={{ pagamenti_da_non_pagare.next_page_number }}{% if request.GET.page_da_pagare %}&page_da_pagare={{ request.GET.page_da_pagare }}{% endif %}" class="px-3 py-1 bg-gray-300 hover:bg-gray-400 text-gray-700 rounded">Successivo »</a>
+  {% endif %}
+  </div> 
+
+  <!-- 🔜 Pagamenti da effettuare -->
+  <h2 class="text-2xl font-semibold mb-4">💰 Pagamenti da Effettuare</h2>
+  {% if pagamenti_da_pagare %}
+    <table class="w-full mb-8 table-auto text-left border-collapse">
+      <thead class="bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100">
+        <tr>
+          <th class="px-4 py-2 border-b text-center">Importo totale</th>
+          <th class="px-4 py-2 border-b text-center">Importo Pagato</th>
+          <th class="px-4 py-2 border-b text-center">Residuo</th>
+          <th class="px-4 py-2 border-b text-center">Stato</th>
+          <th class="px-4 py-2 border-b text-center">Società</th>
+          <th class="px-4 py-2 border-b text-center">Tipo di pagamento</th>
+          <th class="px-4 py-2 border-b text-center">Note</th>
+          <th class="px-4 py-2 border-b text-left w-20">Mese e Anno di riferimento</th>
+        </tr>
+      </thead>
+      <tbody class="bg-white dark:bg-gray-800">
+        {% for pagamento in pagamenti_da_pagare %}
+        <tr class="hover:bg-gray-100 dark:hover:bg-gray-700">
+          <td class="px-4 py-2 border-b">{{ pagamento.importo_da_pagare }} €</td>
+          <td class="px-4 py-2 border-b">{{ pagamento.importo_pagato }} €</td>
+          <td class="px-4 py-2 border-b text-right">{{ pagamento.importo_residuo|floatformat:2 }} €</td>
+          <td class="px-4 py-2 border-b text-center">{{ pagamento.stato_pagamento }}</td>
+          <td class="px-4 py-2 border-b text-center" data-colname="societa">
+              {% if pagamento.societa %}
+                {{ pagamento.societa.nome }}
+              {% else %}
+                -
+              {% endif %}
+          </td>
+          <td class="px-4 py-2 border-b text-center">{{ pagamento.tipo_pagamento }}</td>
+          <td class="px-4 py-2 border-b text-center">{{ pagamento.note_da_pagare }}</td>
+          <td class="px-4 py-2 border-b text-right w-2">{{ pagamento.mese }} / {{ pagamento.anno }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="mb-8 text-gray-500 dark:text-gray-400">Nessun pagamento da effettuare.</p>
+  {% endif %}
+
+  <div class="pagination mb-8 text-center space-x-4">
+    {% if pagamenti_da_pagare.has_previous %}
+      <a href="?page_da_pagare={{ pagamenti_da_pagare.previous_page_number }}{% if request.GET.page_effettuati %}&page_effettuati={{ request.GET.page_effettuati }}{% endif %}" class="px-3 py-1 bg-gray-300 hover:bg-gray-400 text-gray-700 rounded">« Precedente</a>
+    {% endif %}
+
+    <span>Pagina {{ pagamenti_da_pagare.number }} di {{ pagamenti_da_pagare.paginator.num_pages }}</span>
+
+    {% if pagamenti_da_pagare.has_next %}
+      <a href="?page_da_pagare={{ pagamenti_da_pagare.next_page_number }}{% if request.GET.page_effettuati %}&page_effettuati={{ request.GET.page_effettuati }}{% endif %}" class="px-3 py-1 bg-gray-300 hover:bg-gray-400 text-gray-700 rounded">Successivo »</a>
+    {% endif %}
+  </div>
+
+  <!-- 📜 Storico Pagamenti -->
+  <h2 class="text-2xl font-semibold mb-4">📁 Storico Pagamenti Effettuati</h2>
+  {% if pagamenti_effettuati %}
+    <table class="w-full table-auto text-left border-collapse">
+      <thead class="bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100">
+        <tr>
+          <th class="px-4 py-2 border-b">Importo Pagato</th>
+          <th class="px-4 py-2 border-b">Data Pagamento</th>
+          <th class="px-4 py-2 border-b text-center">Società</th>
+          <th class="px-4 py-2 border-b text-center">Tipo di pagamento</th>
+          <th class="px-4 py-2 border-b">Note</th>
+          <th class="px-4 py-2 border-b">Mese e Anno di riferimento</th>
+        </tr>
+      </thead>
+      <tbody class="bg-white dark:bg-gray-800">
+        {% for pagamento in pagamenti_effettuati %}
+        <tr class="hover:bg-gray-100 dark:hover:bg-gray-700">
+          <td class="px-4 py-2 border-b">{{ pagamento.importo_pagato }} €</td>
+          <td class="px-4 py-2 border-b">{{ pagamento.data_pagamento|date:"d/m/Y" }}</td>
+          <td class="px-4 py-2 border-b text-center" data-colname="societa">
+              {% if pagamento.societa %}
+                {{ pagamento.societa.nome }}
+              {% else %}
+                -
+              {% endif %}
+          </td>
+          <td class="px-4 py-2 border-b text-center">{{ pagamento.tipo_pagamento }}</td>
+          <td class="px-4 py-2 border-b text-center">{{ pagamento.note_storico_pagamenti }}</td>
+          <td class="px-4 py-2 border-b text-right ">{{ pagamento.mese }} / {{ pagamento.anno }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="text-gray-500 dark:text-gray-400">Nessun pagamento effettuato.</p>
+  {% endif %}
+
+  <div class="pagination mt-6 text-center space-x-4">
+    {% if pagamenti_effettuati.has_previous %}
+      <a href="?page_effettuati={{ pagamenti_effettuati.previous_page_number }}{% if request.GET.page_da_pagare %}&page_da_pagare={{ request.GET.page_da_pagare }}{% endif %}" class="px-3 py-1 bg-gray-300 hover:bg-gray-400 text-gray-700 rounded">« Precedente</a>
+    {% endif %}
+
+    <span>Pagina {{ pagamenti_effettuati.number }} di {{ pagamenti_effettuati.paginator.num_pages }}</span>
+
+    {% if pagamenti_effettuati.has_next %}
+      <a href="?page_effettuati={{ pagamenti_effettuati.next_page_number }}{% if request.GET.page_da_pagare %}&page_da_pagare={{ request.GET.page_da_pagare }}{% endif %}" class="px-3 py-1 bg-gray-300 hover:bg-gray-400 text-gray-700 rounded">Successivo »</a>
+    {% endif %}
+  </div>
+
+<div class="mt-6 p-4 bg-red-100 dark:bg-red-800 text-red-800 dark:text-red-200 rounded shadow text-center text-xl font-bold space-y-2">
+  <div>🚫 Totale pagamenti DA NON EFFETTUARE: {{ totale_da_non_pagare|floatformat:2 }} €</div>
+  <div>💰 Totale pagamenti DA EFFETTUARE: {{ totale_da_pagare|floatformat:2 }} €</div>
+  <div>🔴 Totale arretrati: {{ totale_generale|floatformat:2 }} €</div>
+</div>
+
+  <div class="mt-10 text-center">
+    <a href="javascript:history.back()" 
+      class="bg-gray-500 hover:bg-gray-700 text-white px-4 py-2 rounded transition">
+      ⬅️ Torna indietro
+    </a>
+  </div>
+</div>
+
+<div class="mt-10 text-center">
+  <a href="{% url 'dipendenti_list' %}" 
+     class="bg-blue-400 hover:bg-blue-500 text-white px-4 py-2 rounded transition">
+    Visualizza tutti i dipendenti 
+  </a>
+</div>
+
+<div class="mt-10 text-center">
+  <a href="{% url 'dipendenti_da_pagare' %}" 
+     class="bg-orange-400 hover:bg-orange-500 text-white px-4 py-2 rounded transition">
+    Visualizza tutti i dipendenti da pagare
+  </a>
+</div>
+
+<div class="mt-10 text-center">
+  <a href="{% url 'storico_pagamenti' %}" 
+     class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded transition">
+    Visualizza lo storico dei pagamenti
+  </a>
+</div>
+{% endblock %}

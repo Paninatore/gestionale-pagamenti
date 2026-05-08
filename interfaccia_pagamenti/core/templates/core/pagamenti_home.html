@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <title>Home Pagamenti</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' };
+  </script>
+
+  <!-- AlpineJS -->
+  <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+
+  <!-- Tom Select -->
+  <script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.css" rel="stylesheet">
+
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+
+  <script>
+    // Dark mode management
+    if (localStorage.getItem('theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+    function toggleDarkMode() {
+      const html = document.documentElement;
+      html.classList.toggle('dark');
+      localStorage.setItem('theme', html.classList.contains('dark') ? 'dark' : 'light');
+    }
+  </script>
+
+</head>
+<body class="flex min-h-screen bg-gray-100 dark:bg-[#0f0f0f] text-gray-800 dark:text-gray-100">
+
+  <main class="flex-grow flex items-center justify-center px-3 min-h-[80vh] w-full">
+    <div class="max-w-7xl text-center">
+
+      <h1 class="text-4xl md:text-6xl font-extrabold text-gray-800 dark:text-white mb-6">
+        👋 Benvenuto/a
+        {% if user.first_name or user.last_name %}
+          {{ user.first_name }} {{ user.last_name }}
+        {% else %}
+          {{ user.username }}
+        {% endif %}
+      </h1>
+
+      <p class="text-lg text-gray-600 dark:text-gray-300 mb-10">
+        Seleziona un'opzione
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
+
+        <!-- Riga 1 -->
+        <a href="{% url 'societa_list' %}" 
+           class="bg-gray-700 hover:bg-gray-800 text-white font-semibold px-6 py-8 rounded-lg shadow transition text-2xl
+                  delay-85 duration-300 ease-in-out hover:-translate-y-1 hover:scale-110">
+          🏢 Lista Società
+        </a>
+
+        <a href="{% url 'dipendenti_list' %}" 
+           class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-8 rounded-lg shadow transition text-2xl
+                  delay-85 duration-300 ease-in-out hover:-translate-y-1 hover:scale-110">
+          👥 Anagrafica Dipendenti
+        </a>
+
+        <a href="{% url 'dipendenti_da_pagare' %}" 
+           class="bg-green-600 hover:bg-green-700 text-white font-semibold px-6 py-8 rounded-lg shadow transition text-2xl
+                  delay-85 duration-300 ease-in-out hover:-translate-y-1 hover:scale-110">
+          💰 Dipendenti da Pagare
+        </a>
+
+        <!-- Riga 2 -->
+
+        <a href="{% url 'importa_buste_paga_per_societa' %}" 
+           class="bg-gray-500 hover:bg-gray-600 text-white font-semibold px-6 py-8 rounded-lg shadow transition text-2xl
+                  delay-85 duration-300 ease-in-out hover:-translate-y-1 hover:scale-110">
+          📤 Importa Buste Paga multiple
+        </a>
+
+        <a href="{% url 'importa_buste_paga' %}" 
+           class="bg-blue-500 hover:bg-blue-600 text-white font-semibold px-6 py-8 rounded-lg shadow transition text-2xl
+                  delay-85 duration-300 ease-in-out hover:-translate-y-1 hover:scale-110">
+          📤 Importa Buste Paga singole
+        </a>
+
+        <a href="{% url 'storico_pagamenti' %}" 
+           class="bg-green-500 hover:bg-green-700 text-white font-semibold px-6 py-8 rounded-lg shadow transition text-2xl
+                  delay-85 duration-300 ease-in-out hover:-translate-y-1 hover:scale-110">
+          📊 Storico Pagamenti effettuati
+        </a>
+
+        <!-- Riga 3 -->
+        <div></div>  <!-- slot vuoto per lasciare spazio a sinistra -->
+
+        <form method="post" action="{% url 'logout' %}" class="w-full">
+          {% csrf_token %}
+          <button type="submit"
+                  class="bg-red-600 hover:bg-red-700 text-white font-semibold px-6 py-8 rounded-lg shadow transition text-2xl
+                         delay-85 duration-300 ease-in-out hover:-translate-y-1 hover:scale-110 w-full">
+            🚪 Logout
+          </button>
+        </form>
+
+      </div>
+    </div>
+  </main>
+
+</body>
+</html>

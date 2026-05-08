@@ -1,0 +1,30 @@
+{% extends "CORE/base.html" %}
+{% block title %}Importa Buste Paga per Società{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100 py-8 px-4">
+
+  <h1 class="text-3xl font-bold mb-8 text-center">Importa Cedolino per Società</h1>
+
+  <!-- 📤 Upload PDF multipagina -->
+  <form method="post" enctype="multipart/form-data" class="bg-white dark:bg-gray-800 shadow-md rounded p-6 max-w-2xl mx-auto">
+    {% csrf_token %}
+    <div class="mb-4">
+      <label for="pdf_file" class="block mb-2 font-semibold">Carica il file PDF contenente tutte le buste paga per una società</label>
+      <input
+        id="pdf_file"
+        type="file"
+        name="pdf_file"
+        accept=".pdf"
+        required
+        class="w-full p-2 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
+      >
+    </div>
+    <button type="submit"
+            class="bg-purple-500 hover:bg-purple-600 text-white px-4 py-2 rounded font-semibold transition focus:outline-none focus:ring-2 focus:ring-purple-500">
+      📎 Importa PDF
+    </button>
+  </form>
+
+</div>
+{% endblock %}
