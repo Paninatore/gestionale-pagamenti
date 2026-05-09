@@ -27,8 +27,8 @@ Questo progetto è stato sviluppato durante un’esperienza di stage formativo, 
 ## Installazione
 
 ```bash
-git clone https://github.com/utente/progetto.git
-cd progetto
+git clone https://github.com/Paninatore/gestionale-pagamenti.git
+cd gestionale-pagamenti
 
 python -m venv venv
 venv\Scripts\activate  # Windows
